@@ -1,0 +1,62 @@
+.focustracker {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.focustracker[hidden] {
+  display: none;
+}
+
+.focustracker__overlay {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.focustracker__dialog {
+  position: relative;
+  width: 100%;
+  max-width: 500px;
+  min-height: 250px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  border: 5px solid #fff;
+  color: #fff;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+}
+
+.focustracker__close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.focustracker__content {
+  padding: 40px 24px 24px;
+}
+
+/* Blocks page scroll while the popup is open */
+html.focustracker-open {
+  overflow: hidden;
+}

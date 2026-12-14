@@ -1,0 +1,3 @@
+# Background images uploaded from the module configuration page
+src/focustracker/views/img/*
+!src/focustracker/views/img/index.php
