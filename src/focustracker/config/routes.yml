@@ -1,0 +1,47 @@
+# Admin routes of the module. Presta loads config/routes.yml of every active module (YamlModuleLoader),
+# under the admin url: /admin-dev/index.php/modules/... - the path below is added after it.
+#
+# _legacy_controller: the tab (ps_tab.class_name) this page belongs to - menu highlight and permissions,
+#   checked by @AdminSecurity in the controller.
+# _legacy_link: lets Link::getAdminLink('AdminFocusTrackerSubscribers') and the menu point to this route.
+
+focustracker_subscriber_list:
+  path: /focustracker/subscribers
+  methods: [GET]
+  defaults:
+    _controller: 'PrestaShop\Module\FocusTracker\Controller\Admin\SubscriberController::listAction'
+    _legacy_controller: AdminFocusTrackerSubscribers
+    _legacy_link: AdminFocusTrackerSubscribers
+
+# the filter form posts here. a core action does the work: saves the filters and redirects back to the list.
+focustracker_subscriber_search:
+  path: /focustracker/subscribers
+  methods: [POST]
+  defaults:
+    _controller: 'PrestaShopBundle\Controller\Admin\CommonController::searchGridAction'
+    _legacy_controller: AdminFocusTrackerSubscribers
+    gridDefinitionFactoryServiceId: focustracker.grid.subscriber_definition_factory
+    redirectRoute: focustracker_subscriber_list
+
+focustracker_subscriber_delete:
+  path: /focustracker/subscribers/{subscriberId}/delete
+  methods: [POST]
+  defaults:
+    _controller: 'PrestaShop\Module\FocusTracker\Controller\Admin\SubscriberController::deleteAction'
+    _legacy_controller: AdminFocusTrackerSubscribers
+  requirements:
+    subscriberId: \d+
+
+focustracker_subscriber_bulk_delete:
+  path: /focustracker/subscribers/bulk-delete
+  methods: [POST]
+  defaults:
+    _controller: 'PrestaShop\Module\FocusTracker\Controller\Admin\SubscriberController::bulkDeleteAction'
+    _legacy_controller: AdminFocusTrackerSubscribers
+
+focustracker_mail_settings:
+  path: /focustracker/mail-settings
+  methods: [GET, POST]
+  defaults:
+    _controller: 'PrestaShop\Module\FocusTracker\Controller\Admin\SubscriberController::mailSettingsAction'
+    _legacy_controller: AdminFocusTrackerSubscribers

@@ -5,8 +5,16 @@ if (!defined('_PS_VERSION_')) {
 }
 
 /**
- * Module configuration page (back office): form rendering, validation and saving.
- * Created in FocusTracker::getContent().
+ * the module configuration page (modules list > configure), built with HelperForm.
+ * created in FocusTracker::getContent().
+ *
+ * module settings, way 1 of 2: HelperForm - legacy, array based.
+ * you describe fields as arrays, HelperForm renders them with admin styles, you read the POST with
+ * Tools::getValue() and save with Configuration::updateValue(). validation is your own code.
+ *
+ * way 2 is src/Form/MailSettingsType.php: a symfony form type on a symfony admin page.
+ * there the form is a class, symfony maps the POST to data, constraints validate it,
+ * and a data provider saves it. more files, but every piece is reusable and testable.
  */
 class FocusTrackerConfigForm
 {
@@ -18,279 +26,123 @@ class FocusTrackerConfigForm
         $this->module = $module;
     }
 
-    /** Handles GET (show form) and POST (validate, save, show form again). */
+    /**
+     * GET: show the form. POST: validate, save, show a message and the form again.
+     * there is no redirect after saving, so refreshing the page (F5) sends the form again.
+     */
     public function handle()
     {
         $output = '';
 
+        // isSubmit() checks if the request has a field with this name - the save button (see submit_action below)
         if (Tools::isSubmit('submit' . $this->module->name)) {
-            $errors = $this->validateForm();
-            if (empty($errors)) {
-                $errors = $this->processImage();
-            }
+            $errors = $this->validate();
 
             if (empty($errors)) {
-                $this->saveForm();
+                $this->save();
                 $output = $this->module->displayConfirmation($this->t('Settings updated.'));
             } else {
                 $output = $this->module->displayError($errors);
             }
         }
 
-        return $output . $this->renderForm();
+        return $output . $this->renderLinks() . $this->renderForm();
     }
 
-    private function validateForm()
+    private function validate()
     {
         $errors = [];
 
-        foreach (Language::getIDs(false) as $idLang) {
-            if (!Validate::isCleanHtml(Tools::getValue(FocusTracker::KEY_TEXT . '_' . $idLang))) {
-                $errors[] = $this->t('Popup content contains forbidden HTML (e.g. scripts).');
-                break;
-            }
-        }
-
-        if (!$this->isIdList(Tools::getValue(FocusTracker::KEY_CATEGORY_IDS))) {
-            $errors[] = $this->t('Category IDs must be numbers separated by commas.');
-        }
-        if (!$this->isIdList(Tools::getValue(FocusTracker::KEY_PRODUCT_IDS))) {
-            $errors[] = $this->t('Product IDs must be numbers separated by commas.');
-        }
-
-        $break = trim((string) Tools::getValue(FocusTracker::KEY_BREAK));
-        if ($break !== '' && !Validate::isUnsignedInt($break)) {
-            $errors[] = $this->t('Break must be a whole number of minutes.');
-        }
-
-        $color = trim((string) Tools::getValue(FocusTracker::KEY_BG_COLOR));
-        if ($color !== '' && !Validate::isColor($color)) {
-            $errors[] = $this->t('Invalid background color.');
-        }
-
-        if (!Tools::getValue(FocusTracker::KEY_ALWAYS)) {
-            $from = (string) Tools::getValue(FocusTracker::KEY_DATE_FROM);
-            $to = (string) Tools::getValue(FocusTracker::KEY_DATE_TO);
-            if (!Validate::isDate($from) || !Validate::isDate($to)) {
-                $errors[] = $this->t('Set both dates or turn on "Active all the time".');
-            } elseif ($from > $to) {
-                $errors[] = $this->t('"Date from" must be before "Date to".');
-            }
+        $days = trim((string) Tools::getValue(FocusTracker::KEY_STATS_DAYS));
+        if (!Validate::isUnsignedInt($days) || (int) $days < 1) {
+            $errors[] = $this->t('Stats retention must be a whole number of days, at least 1.');
         }
 
         return $errors;
     }
 
-    private function saveForm()
+    private function save()
     {
-        $text = [];
-        foreach (Language::getIDs(false) as $idLang) {
-            $text[$idLang] = (string) Tools::getValue(FocusTracker::KEY_TEXT . '_' . $idLang);
-        }
-        Configuration::updateValue(FocusTracker::KEY_TEXT, $text, true); // true = value contains HTML
-
-        foreach (FocusTracker::PAGES as $page) {
-            Configuration::updateValue(FocusTracker::KEY_PAGE . '_' . $page, (int) Tools::getValue(FocusTracker::KEY_PAGE . '_' . $page));
-        }
-
-        Configuration::updateValue(FocusTracker::KEY_CATEGORY_IDS, implode(',', $this->module->parseIds(Tools::getValue(FocusTracker::KEY_CATEGORY_IDS))));
-        Configuration::updateValue(FocusTracker::KEY_PRODUCT_IDS, implode(',', $this->module->parseIds(Tools::getValue(FocusTracker::KEY_PRODUCT_IDS))));
-        Configuration::updateValue(FocusTracker::KEY_ALWAYS, (int) Tools::getValue(FocusTracker::KEY_ALWAYS));
-        Configuration::updateValue(FocusTracker::KEY_DATE_FROM, (string) Tools::getValue(FocusTracker::KEY_DATE_FROM));
-        Configuration::updateValue(FocusTracker::KEY_DATE_TO, (string) Tools::getValue(FocusTracker::KEY_DATE_TO));
-        Configuration::updateValue(FocusTracker::KEY_BREAK, (int) Tools::getValue(FocusTracker::KEY_BREAK));
-        Configuration::updateValue(FocusTracker::KEY_BG_COLOR, trim((string) Tools::getValue(FocusTracker::KEY_BG_COLOR)));
+        Configuration::updateValue(FocusTracker::KEY_ENABLED, (int) Tools::getValue(FocusTracker::KEY_ENABLED));
+        Configuration::updateValue(FocusTracker::KEY_STATS_DAYS, (int) Tools::getValue(FocusTracker::KEY_STATS_DAYS));
     }
 
-    /** @return string[] errors */
-    private function processImage()
+    /**
+     * a plain html block above the form. Link::getAdminLink() builds an admin url with the security token
+     * of the target controller - admin urls without a valid token show "invalid token".
+     */
+    private function renderLinks()
     {
-        if (Tools::getValue(FocusTracker::FIELD_BG_IMAGE_DELETE)) {
-            $this->module->deleteImage();
-        }
+        $link = Context::getContext()->link;
+        $campaigns = $link->getAdminLink('AdminFocusTrackerCampaigns');
+        // symfony pages: the route name and its parameters, the token is added the same way
+        $subscribers = $link->getAdminLink('AdminFocusTrackerSubscribers', true, ['route' => 'focustracker_subscriber_list']);
 
-        // Uploaded files are in $_FILES, not in GET/POST, so Tools::getValue() can't see them.
-        $file = isset($_FILES[FocusTracker::KEY_BG_IMAGE]) ? $_FILES[FocusTracker::KEY_BG_IMAGE] : null;
-        if (!$file || !isset($file['error']) || $file['error'] === UPLOAD_ERR_NO_FILE) {
-            return [];
-        }
-
-        // Checks upload errors, size, extension and that the file really is an image.
-        $error = ImageManager::validateUpload($file, Tools::getMaxUploadSize());
-        if ($error) {
-            return [$error];
-        }
-
-        // Random name: no collisions, no user-controlled file names on disk.
-        $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        $name = sha1(uniqid('', true)) . '.' . $extension;
-
-        if (!move_uploaded_file($file['tmp_name'], $this->module->getImageDir() . $name)) {
-            return [$this->t('Could not save the uploaded image.')];
-        }
-
-        $this->module->deleteImage();
-        Configuration::updateValue(FocusTracker::KEY_BG_IMAGE, $name);
-
-        return [];
+        return '<div class="panel"><h3>' . $this->t('Where to go next') . '</h3><ul>'
+            . '<li><a href="' . htmlspecialchars($campaigns) . '">' . $this->t('Campaigns') . '</a> - ' . $this->t('popups and their rules (legacy admin controller)') . '</li>'
+            . '<li><a href="' . htmlspecialchars($subscribers) . '">' . $this->t('Subscribers and mail settings') . '</a> - ' . $this->t('symfony admin page') . '</li>'
+            . '</ul></div>';
     }
 
     private function renderForm()
     {
-        $image = (string) Configuration::get(FocusTracker::KEY_BG_IMAGE);
-
-        $inputs = [
-            [
-                'type' => 'textarea',
-                'label' => $this->t('Popup content'),
-                'name' => FocusTracker::KEY_TEXT,
-                'lang' => true,
-                'autoload_rte' => true, // WYSIWYG editor
-            ],
-            [
-                'type' => 'checkbox',
-                'label' => $this->t('Show on pages'),
-                'name' => FocusTracker::KEY_PAGE, // HelperForm appends '_' . id: FOCUSTRACKER_PAGE_INDEX, ...
-                'values' => [
-                    'query' => [
-                        ['id' => 'INDEX', 'name' => $this->t('Home page')],
-                        ['id' => 'CATEGORY', 'name' => $this->t('Category page')],
-                        ['id' => 'PRODUCT', 'name' => $this->t('Product page')],
-                    ],
-                    'id' => 'id',
-                    'name' => 'name',
-                ],
-            ],
-            [
-                'type' => 'text',
-                'label' => $this->t('Category IDs'),
-                'name' => FocusTracker::KEY_CATEGORY_IDS,
-                'desc' => $this->t('Comma separated, e.g. 3,5,12. Leave empty to show on every category.'),
-                'form_group_class' => 'focustracker-category-ids',
-            ],
-            [
-                'type' => 'text',
-                'label' => $this->t('Product IDs'),
-                'name' => FocusTracker::KEY_PRODUCT_IDS,
-                'desc' => $this->t('Comma separated, e.g. 1,7. Leave empty to show on every product.'),
-                'form_group_class' => 'focustracker-product-ids',
-            ],
-            [
-                'type' => 'switch',
-                'label' => $this->t('Active all the time'),
-                'name' => FocusTracker::KEY_ALWAYS,
-                'is_bool' => true,
-                'values' => $this->switchValues('always'),
-            ],
-            [
-                'type' => 'date',
-                'label' => $this->t('Date from'),
-                'name' => FocusTracker::KEY_DATE_FROM,
-                'form_group_class' => 'focustracker-dates',
-            ],
-            [
-                'type' => 'date',
-                'label' => $this->t('Date to'),
-                'name' => FocusTracker::KEY_DATE_TO,
-                'form_group_class' => 'focustracker-dates',
-            ],
-            [
-                'type' => 'text',
-                'label' => $this->t('Break between popups'),
-                'name' => FocusTracker::KEY_BREAK,
-                'suffix' => $this->t('minutes'),
-                'class' => 'fixed-width-sm',
-                'desc' => $this->t('After closing, the popup is hidden for this long. 0 = no break.'),
-            ],
-            [
-                'type' => 'color',
-                'label' => $this->t('Background color'),
-                'name' => FocusTracker::KEY_BG_COLOR,
-                'desc' => $this->t('Used when there is no background image.'),
-            ],
-            [
-                'type' => 'file',
-                'label' => $this->t('Background image'),
-                'name' => FocusTracker::KEY_BG_IMAGE,
-                'desc' => $this->t('JPG, PNG or GIF, recommended 500x250 px.'),
-            ],
-        ];
-
-        if ($image !== '') {
-            $inputs[] = [
-                'type' => 'html',
-                'label' => $this->t('Current image'),
-                'name' => FocusTracker::FIELD_BG_IMAGE_PREVIEW,
-                'html_content' => '<img src="' . $this->module->getPathUri() . FocusTracker::IMG_DIR . $image . '" alt="" style="max-width:250px">',
-            ];
-            $inputs[] = [
-                'type' => 'switch',
-                'label' => $this->t('Remove image'),
-                'name' => FocusTracker::FIELD_BG_IMAGE_DELETE,
-                'is_bool' => true,
-                'values' => $this->switchValues('delete'),
-            ];
-        }
-
         $form = [
             'form' => [
-                'legend' => ['title' => $this->t('Settings'), 'icon' => 'icon-cogs'],
-                'input' => $inputs,
+                'legend' => ['title' => $this->t('General settings'), 'icon' => 'icon-cogs'],
+                'input' => [
+                    [
+                        'type' => 'switch',
+                        'label' => $this->t('Show popups'),
+                        'name' => FocusTracker::KEY_ENABLED,
+                        'is_bool' => true,
+                        'desc' => $this->t('Turns off every campaign at once, without deactivating the module.'),
+                        'values' => [
+                            ['id' => 'enabled_on', 'value' => 1, 'label' => $this->t('Yes')],
+                            ['id' => 'enabled_off', 'value' => 0, 'label' => $this->t('No')],
+                        ],
+                    ],
+                    [
+                        'type' => 'text',
+                        'label' => $this->t('Keep stats for'),
+                        'name' => FocusTracker::KEY_STATS_DAYS,
+                        'suffix' => $this->t('days'),
+                        'class' => 'fixed-width-sm',
+                    ],
+                    [
+                        // 'html' type: any html in the form layout, not sent back on submit
+                        'type' => 'html',
+                        'label' => $this->t('Purging old stats'),
+                        'name' => 'FOCUSTRACKER_CRON_INFO',
+                        'html_content' => '<p>' . $this->t('Run one of them once a day:') . '</p>'
+                            . '<p>' . $this->t('cron url (legacy front controller):') . '<br><code>' . htmlspecialchars($this->module->getCronUrl()) . '</code></p>'
+                            . '<p>' . $this->t('console command (symfony):') . '<br><code>php bin/console focustracker:stats:purge</code></p>',
+                    ],
+                ],
                 'submit' => ['title' => $this->t('Save')],
             ],
         ];
 
         $helper = new HelperForm();
         $helper->module = $this->module;
-        $helper->table = $this->module->table;
+        $helper->table = 'module'; // used in html ids of the form
         $helper->name_controller = $this->module->name;
+        // the admin token protects against CSRF: without it presta rejects the POST
         $helper->token = Tools::getAdminTokenLite('AdminModules');
         $helper->currentIndex = AdminController::$currentIndex . '&' . http_build_query(['configure' => $this->module->name]);
         $helper->submit_action = 'submit' . $this->module->name;
-        $helper->languages = Context::getContext()->controller->getLanguages();
         $helper->default_form_language = (int) Configuration::get('PS_LANG_DEFAULT');
-        $helper->allow_employee_form_lang = (int) Configuration::get('PS_BO_ALLOW_EMPLOYEE_FORM_LANG');
-        $helper->fields_value = $this->getFormValues();
+        // field values: from the submitted form (kept after a validation error), otherwise saved ones
+        $helper->fields_value = [
+            FocusTracker::KEY_ENABLED => Tools::getValue(FocusTracker::KEY_ENABLED, Configuration::get(FocusTracker::KEY_ENABLED)),
+            FocusTracker::KEY_STATS_DAYS => Tools::getValue(FocusTracker::KEY_STATS_DAYS, Configuration::get(FocusTracker::KEY_STATS_DAYS)),
+        ];
 
         return $helper->generateForm([$form]);
     }
 
-    private function getFormValues()
-    {
-        $values = [];
-        foreach (FocusTracker::DEFAULTS as $key => $default) {
-            $values[$key] = Tools::getValue($key, Configuration::get($key));
-        }
-        $values[FocusTracker::FIELD_BG_IMAGE_DELETE] = 0;
-
-        foreach (Language::getIDs(false) as $idLang) {
-            $values[FocusTracker::KEY_TEXT][$idLang] = Tools::getValue(
-                FocusTracker::KEY_TEXT . '_' . $idLang,
-                Configuration::get(FocusTracker::KEY_TEXT, $idLang)
-            );
-        }
-
-        return $values;
-    }
-
-    private function switchValues($prefix)
-    {
-        return [
-            ['id' => $prefix . '_on', 'value' => 1, 'label' => $this->t('Yes')],
-            ['id' => $prefix . '_off', 'value' => 0, 'label' => $this->t('No')],
-        ];
-    }
-
-    private function isIdList($value)
-    {
-        $value = trim((string) $value);
-
-        return $value === '' || (bool) preg_match('/^\d+(\s*,\s*\d+)*$/', $value);
-    }
-
     /**
-     * Translation. Strings outside the main module file need the file name (lowercase, no .php)
-     * as the 2nd argument, otherwise the translation tool doesn't find them.
+     * translation outside the main module file: the 2nd argument of l() is this file name (lowercase, no .php),
+     * otherwise the translation tool doesn't find the strings.
      */
     private function t($string)
     {

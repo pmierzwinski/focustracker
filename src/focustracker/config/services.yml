@@ -1,0 +1,74 @@
+# Symfony services of the module. Presta loads config/services.yml of every active module into
+# the admin and console container (LoadServicesFromModulesPass). Each service is an object the
+# container creates on first use and injects into others; ids are prefixed with the module name.
+#
+# arguments:
+#   '@service.id'       another service
+#   '%parameter%'       a container parameter, e.g. %database_prefix% (ps_)
+#   '@=expression'      computed when the service is created, e.g. the current shop id
+services:
+  _defaults:
+    public: true
+
+  # --- subscribers grid (see src/Grid/SubscriberGridDefinitionFactory.php for how the parts fit) ---
+
+  focustracker.grid.subscriber_definition_factory:
+    class: PrestaShop\Module\FocusTracker\Grid\SubscriberGridDefinitionFactory
+    # the parent gives the hook dispatcher and the translator, so our class only adds its own arguments
+    parent: prestashop.core.grid.definition.factory.abstract_grid_definition
+    # with "parent", _defaults are not inherited (symfony rule) - public must be set again
+    public: true
+    arguments:
+      - "@=service('router').generate('admin_common_reset_search_by_filter_id', {'filterId': 'focustracker_subscriber'})"
+      - "@=service('router').generate('focustracker_subscriber_list')"
+
+  focustracker.grid.subscriber_query_builder:
+    class: PrestaShop\Module\FocusTracker\Grid\SubscriberQueryBuilder
+    arguments:
+      - '@doctrine.dbal.default_connection'
+      - '%database_prefix%'
+      - '@=service("prestashop.adapter.legacy.context").getContext().shop.id'
+
+  focustracker.grid.subscriber_data_factory:
+    class: PrestaShop\PrestaShop\Core\Grid\Data\Factory\DoctrineGridDataFactory
+    arguments:
+      - '@focustracker.grid.subscriber_query_builder'
+      - '@prestashop.core.hook.dispatcher'
+      - '@prestashop.core.grid.query.doctrine_query_parser'
+      - 'focustracker_subscriber'
+
+  focustracker.grid.subscriber_factory:
+    class: PrestaShop\PrestaShop\Core\Grid\GridFactory
+    arguments:
+      - '@focustracker.grid.subscriber_definition_factory'
+      - '@focustracker.grid.subscriber_data_factory'
+      - '@prestashop.core.grid.filter.form_factory'
+      - '@prestashop.core.hook.dispatcher'
+
+  # --- mail settings form (see src/Form/MailSettingsType.php) ---
+
+  focustracker.form.mail_settings_provider:
+    class: PrestaShop\Module\FocusTracker\Form\MailSettingsDataProvider
+    arguments:
+      - '@prestashop.adapter.legacy.configuration'
+
+  focustracker.form.mail_settings_handler:
+    class: PrestaShop\PrestaShop\Core\Form\Handler
+    arguments:
+      - '@form.factory'
+      - '@prestashop.core.hook.dispatcher'
+      - '@focustracker.form.mail_settings_provider'
+      - PrestaShop\Module\FocusTracker\Form\MailSettingsType
+      # hook name part: fires actionFocusTrackerMailSettingsForm and actionFocusTrackerMailSettingsSave
+      - 'FocusTrackerMailSettings'
+
+  # --- console command (see src/Command/PurgeStatsCommand.php) ---
+
+  focustracker.command.purge_stats:
+    class: PrestaShop\Module\FocusTracker\Command\PurgeStatsCommand
+    arguments:
+      - '@doctrine.dbal.default_connection'
+      - '%database_prefix%'
+      - '@prestashop.adapter.legacy.configuration'
+    tags:
+      - { name: console.command }

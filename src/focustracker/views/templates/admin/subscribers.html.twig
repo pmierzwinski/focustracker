@@ -1,0 +1,42 @@
+{#
+  subscribers page, rendered by SubscriberController::listAction().
+  extends the admin layout: header, menu, toolbar buttons (layoutHeaderToolbarBtn) and flash messages come from it.
+  the grid html is a core template; we only pass the presented grid.
+#}
+{% extends '@PrestaShop/Admin/layout.html.twig' %}
+
+{% block content %}
+  <div class="row">
+    <div class="col">
+      {% include '@PrestaShop/Admin/Common/Grid/grid_panel.html.twig' with {'grid': grid} %}
+    </div>
+  </div>
+{% endblock %}
+
+{#
+  js on a symfony admin page: in the javascripts block of the template.
+  the counterpart of addJS() in hookActionAdminControllerSetMedia() used for legacy pages.
+
+  since 1.7.8 the admin exposes its js components on window.prestashop.component, so a module
+  can use the grid js without bundling it. each extension turns on one feature of the grid.
+#}
+{% block javascripts %}
+  {{ parent() }}
+  <script src="{{ asset('themes/default/js/bundle/pagination.js') }}"></script>
+  <script>
+    $(function () {
+      var component = window.prestashop.component;
+      var grid = new component.Grid('{{ grid.id }}');
+      var extensions = component.GridExtensions;
+
+      grid.addExtension(new extensions.ReloadListExtension());           // "refresh list" action
+      grid.addExtension(new extensions.ExportToSqlManagerExtension());   // "show SQL query" action
+      grid.addExtension(new extensions.SortingExtension());              // clickable column headers
+      grid.addExtension(new extensions.FiltersResetExtension());         // "reset" button of the filters
+      grid.addExtension(new extensions.FiltersSubmitButtonEnablerExtension());
+      grid.addExtension(new extensions.SubmitRowActionExtension());      // row delete button (POST + confirm)
+      grid.addExtension(new extensions.SubmitBulkActionExtension());     // bulk delete
+      grid.addExtension(new extensions.BulkActionCheckboxExtension());   // "select all" checkbox
+    });
+  </script>
+{% endblock %}

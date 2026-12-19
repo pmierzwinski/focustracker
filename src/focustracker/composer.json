@@ -1,0 +1,17 @@
+{
+  "name": "pmierzwinski/focustracker",
+  "description": "Exit-intent popups for PrestaShop 1.7 - an example module to learn from",
+  "type": "prestashop-module",
+  "license": "MIT",
+  "require": {
+    "php": ">=7.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "PrestaShop\\Module\\FocusTracker\\": "src/"
+    }
+  },
+  "config": {
+    "prepend-autoloader": false
+  }
+}

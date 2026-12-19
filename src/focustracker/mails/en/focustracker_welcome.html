@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<!--
+  sent by FocusTracker::sendWelcomeMail() with Mail::Send().
+  {shop_name}, {shop_url}, {shop_logo} are filled by presta for every email,
+  {voucher_*} come from the $templateVars array in php.
+  one folder per language: mails/en/, mails/pl/... - the visitor's language picks the folder.
+-->
+<html>
+<head><meta charset="utf-8"><title>{shop_name}</title></head>
+<body style="font-family: Arial, sans-serif; color: #333;">
+  <p><a href="{shop_url}"><img src="{shop_logo}" alt="{shop_name}"></a></p>
+  <h1 style="font-size: 20px;">Thanks for subscribing!</h1>
+  <p>Your voucher code: <strong style="font-size: 18px;">{voucher_code}</strong></p>
+  <p>It gives {voucher_percent}% off and is valid until {voucher_date_to}.</p>
+  <p><a href="{shop_url}">{shop_name}</a></p>
+</body>
+</html>

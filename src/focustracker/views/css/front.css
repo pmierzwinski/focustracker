@@ -60,3 +60,54 @@
 html.focustracker-open {
   overflow: hidden;
 }
+
+.focustracker__title {
+  margin: 0 0 12px;
+  font-size: 1.4em;
+  font-weight: 700;
+}
+
+.focustracker__form {
+  margin-top: 16px;
+}
+
+.focustracker__label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.focustracker__row {
+  display: flex;
+  gap: 8px;
+}
+
+.focustracker__input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  color: #111;
+}
+
+.focustracker__submit {
+  padding: 8px 16px;
+  border: 2px solid #fff;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* banner on the product page (widget) */
+.focustracker-banner {
+  margin: 12px 0;
+}
+
+.focustracker-banner__button {
+  width: 100%;
+  padding: 10px;
+  border: 2px dashed currentColor;
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
+}

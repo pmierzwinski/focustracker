@@ -1,0 +1,27 @@
+{#
+  mail settings page, rendered by SubscriberController::mailSettingsAction().
+  form_start / form_widget / form_end render the symfony form with the admin form theme
+  (the same look as HelperForm, without describing fields in an array).
+#}
+{% extends '@PrestaShop/Admin/layout.html.twig' %}
+
+{% block content %}
+  {{ form_start(form) }}
+    <div class="card">
+      <h3 class="card-header">
+        <i class="material-icons">mail</i> {{ 'Mail settings'|trans({}, 'Modules.Focustracker.Admin') }}
+      </h3>
+      <div class="card-block row">
+        <div class="card-text">
+          {{ form_widget(form) }}
+        </div>
+      </div>
+      <div class="card-footer">
+        <a class="btn btn-outline-secondary" href="{{ path('focustracker_subscriber_list') }}">
+          {{ 'Back to subscribers'|trans({}, 'Modules.Focustracker.Admin') }}
+        </a>
+        <button class="btn btn-primary float-right">{{ 'Save'|trans({}, 'Admin.Actions') }}</button>
+      </div>
+    </div>
+  {{ form_end(form) }}
+{% endblock %}

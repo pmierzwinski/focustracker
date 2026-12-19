@@ -1,0 +1,6 @@
+Thanks for subscribing to {shop_name}!
+
+Your voucher code: {voucher_code}
+It gives {voucher_percent}% off and is valid until {voucher_date_to}.
+
+{shop_url}
